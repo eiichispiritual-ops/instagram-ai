@@ -1,0 +1,4 @@
+Mediabunny 1.66.5 (https://github.com/Vanilagy/mediabunny)
+Copyright (c) Vanilagy and contributors
+Licensed under the Mozilla Public License 2.0 (see LICENSE). The file mediabunny.min.mjs is the unmodified
+distribution bundle from the npm package "mediabunny"; its source code is available from the URL above.

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#fff7f4">
+<title>インスタ台本AI</title>
+<meta name="description" content="ジャンルと型を選んで、2つ書くだけ。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="インスタ台本AI">
+<meta property="og:description" content="ジャンルと型を選んで、2つ書くだけ。">
+<meta property="og:image" content="https://eiichispiritual-ops.github.io/reel-script-lab/img/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/app-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="closed" class="closed" hidden>
+  <div class="closed-card">
+    <h1 id="closedTitle">このリンクは終了しました</h1>
+    <p id="closedMsg">ご参加ありがとうございました。</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="#D6246E"><rect data-part="bracket" x="4" y="4" width="20" height="7" rx="1"/><rect x="4" y="4" width="7" height="22" rx="1"/><rect x="24" y="37" width="20" height="7" rx="1"/><rect x="37" y="22" width="7" height="22" rx="1"/></g><g fill="none" transform="rotate(-4 24 24)"><rect data-part="marker" x="13" y="18" width="22" height="12" rx="2" fill="#FFD400"/><rect x="16" y="22" width="16" height="4" rx="2" fill="#141414"/></g></svg><span class="word">インスタ台本AI</span><span id="demoTag" class="demo-tag" hidden>デモ版</span></div>
+    <div id="remain" class="remain" aria-live="polite"></div>
+  </header>
+
+  <section id="hero" class="hero" aria-labelledby="ht">
+    <h1 id="ht">ジャンルと型を選んで、<br><mark>2つ書くだけ。</mark></h1>
+    <p class="sr">1本30秒〜1分ほどでできあがります。</p>
+    <div class="stage">
+      <svg class="deco band tilt" viewBox="0 0 360 124" preserveAspectRatio="none" aria-hidden="true"><rect width="360" height="124" rx="62" fill="#FDE8E2"/></svg>
+      <svg class="deco brk brk-l" viewBox="0 0 40 40" aria-hidden="true"><path d="M1 0h39v14H14v26H1a1 1 0 0 1-1-1V1a1 1 0 0 1 1-1z" fill="#D6246E"/></svg>
+      <svg class="deco brk brk-r" viewBox="0 0 40 40" aria-hidden="true"><path d="M39 40H0V26h26V0h13a1 1 0 0 1 1 1v38a1 1 0 0 1-1 1z" fill="#D6246E"/></svg>
+      <div class="entries" role="group" aria-label="できること">
+        <button id="entryScript" class="entry-card" type="button">
+          <span class="en-art"><svg class="ill paper" viewBox="-14 0 150 160" role="img" aria-label="マーカーを引いた台本"><g fill="#D6246E" opacity=".35"><circle cx="-10" cy="126" r="2"/><circle cx="2" cy="126" r="2"/><circle cx="14" cy="126" r="2"/><circle cx="26" cy="126" r="2"/><circle cx="38" cy="126" r="2"/><circle cx="-10" cy="138" r="2"/><circle cx="2" cy="138" r="2"/><circle cx="14" cy="138" r="2"/><circle cx="26" cy="138" r="2"/><circle cx="38" cy="138" r="2"/><circle cx="-10" cy="150" r="2"/><circle cx="2" cy="150" r="2"/><circle cx="14" cy="150" r="2"/><circle cx="26" cy="150" r="2"/><circle cx="38" cy="150" r="2"/></g><g fill="none" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"><rect x="16" y="10" width="116" height="144" rx="12" fill="#D6246E" transform="rotate(3 74 82)"/><g transform="rotate(-5 64 76)"><path d="M18 4h80l24 24v108a12 12 0 0 1-12 12H18a12 12 0 0 1-12-12V16A12 12 0 0 1 18 4z" fill="#FFFFFF"/><path d="M98 4v24h24z" fill="#FDE7F0"/></g></g><g transform="rotate(-5 64 76)" fill="#141414"><rect x="20" y="20" width="22" height="22" rx="7" fill="#D6246E"/><path d="M29 26.5l3.5-2h2.5v13h-3.4v-9l-2.6 1.4z" fill="#FFFFFF"/><rect x="50" y="27" width="44" height="8" rx="4"/><rect x="20" y="58" width="88" height="6" rx="3"/><rect data-part="marker" x="16" y="74" width="96" height="20" rx="3" fill="#FFD400"/><rect x="20" y="81" width="72" height="6" rx="3"/><rect x="20" y="106" width="88" height="6" rx="3"/><rect x="20" y="122" width="52" height="6" rx="3"/></g></svg></span>
+          <span class="en-t">台本作成</span>
+          <span class="en-s">ジャンルと型を選んで、<wbr>台本をつくる</span>
+        </button>
+        <button id="entryVideo" class="entry-card" type="button">
+          <span class="en-art"><svg class="ill phone" viewBox="0 -18 116 182" role="img" aria-label="字幕が入った縦長の動画"><g fill="none" stroke="#D6246E" stroke-width="3" stroke-linecap="round"><path d="M101 -4l5-8.7M104.2 -1l8.7-5M105 4h10"/></g><g class="tilt" fill="none" transform="rotate(4 46 82)"><rect width="92" height="164" rx="14" fill="#141414"/><rect x="5" y="5" width="82" height="154" rx="10" fill="#FFFFFF"/><circle cx="16" cy="17" r="4" fill="#D6246E"/><g stroke="#141414" stroke-width="2.5" stroke-linejoin="round"><path d="M16 124v-12a30 30 0 0 1 60 0v12z" fill="#D6246E"/><circle cx="46" cy="58" r="17" fill="#FDE8E2"/><rect data-part="marker" x="10" y="114" width="72" height="24" rx="4" fill="#FFD400"/></g><rect x="18" y="123" width="50" height="6" rx="3" fill="#141414"/><rect x="14" y="148" width="64" height="4" rx="2" fill="#E6E0E2"/><rect x="14" y="148" width="26" height="4" rx="2" fill="#D6246E"/></g></svg></span>
+          <span class="en-t">動画編集</span>
+          <span class="en-s">字幕を入れて、<wbr>カットして<wbr>書き出す</span>
+        </button>
+      </div>
+      <svg class="deco arc" viewBox="0 0 120 64" aria-hidden="true"><path d="M4 44Q56 -8 104 40" fill="none" stroke="#141414" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 10"/><path d="M98 34l12 12-12 2z" fill="#141414"/></svg>
+    </div>
+    <ul class="badges" aria-hidden="true">
+      <li><span>書くのは</span><span class="n"><b>2</b><small>つだけ</small></span></li>
+      <li><span>1本あたり</span><span class="n"><b>30</b><small>秒〜1分</small></span></li>
+      <li><span>のこり</span><span class="n"><b id="badgeRemain">0</b><small>本</small></span></li>
+    </ul>
+  </section>
+
+  <div id="limit" class="limit" hidden role="alert">
+    <h2>上限に達しました</h2>
+    <p id="limitMsg">ご利用ありがとうございました。</p>
+    <button id="demoReset" class="cp demo-reset" type="button" hidden>デモをはじめからやり直す</button>
+  </div>
+
+  <main>
+    <section id="summary" class="summary" aria-label="選んだ内容" hidden>
+      <div><p id="sumA" class="sum-a"></p><p id="sumB" class="sum-b"></p></div>
+      <button id="edit" class="link" type="button">変更する</button>
+    </section>
+
+    <section id="s1" class="step" aria-labelledby="h1">
+      <h2 id="h1"><span class="num">1</span>ジャンルを選ぶ</h2>
+      <div id="genres" class="chips two" role="radiogroup" aria-label="ジャンル"></div>
+    </section>
+
+    <section id="s2" class="step" aria-labelledby="h2">
+      <h2 id="h2"><span class="num">2</span>台本の型を選ぶ</h2>
+      <p id="typeHint" class="hint">先にジャンルを選んでください</p>
+      <div id="types" class="chips list" role="radiogroup" aria-label="台本の型"></div>
+      <button id="moreTypes" class="more-types" type="button" hidden></button>
+      <div id="posWrap" class="group" hidden>
+        <p class="label">話し方</p>
+        <div id="pos" class="seg" role="radiogroup" aria-label="話し方"></div>
+      </div>
+    </section>
+
+    <section id="s3" class="step" aria-labelledby="h3">
+      <h2 id="h3"><span class="num">3</span>2つ書く</h2>
+      <label class="field">
+        <span>何について発信しますか(テーマ・商品)</span>
+        <input id="theme" type="text" maxlength="60" autocomplete="off" enterkeyhint="next">
+        <em id="eTheme" class="err" hidden>ここを入力してください</em>
+      </label>
+      <label class="field">
+        <span>誰に届けたいですか</span>
+        <input id="target" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
+        <em id="eTarget" class="err" hidden>ここを入力してください</em>
+      </label>
+      <details class="more">
+        <summary>もっと良くする(任意)<span aria-hidden="true">＋</span></summary>
+        <label class="field">
+          <span>あなたの経験や実績(本当のことだけ)</span>
+          <textarea id="extra" rows="3" maxlength="300" placeholder="例: 子育てしながら在宅で1年、毎日発信を続けています"></textarea>
+        </label>
+      </details>
+      <div class="group">
+        <p class="label">何本つくりますか</p>
+        <div id="counts" class="seg" role="radiogroup" aria-label="本数"></div>
+      </div>
+    </section>
+
+    <section id="results" class="results" aria-live="polite" hidden>
+      <h2>できあがり</h2>
+      <div class="res-count"><b><i id="resN">0</i><small>本</small></b><p class="hint">コピーして、撮影メモに貼ってください。</p></div>
+      <div id="cards"></div>
+      <div id="pcOnly" class="pconly" hidden>
+        <svg class="ill pc" viewBox="0 0 120 84" role="img" aria-label="パソコンで動画に字幕を入れる"><rect x="1.25" y="1.25" width="117.5" height="67.5" rx="8" fill="#FFFFFF" stroke="#141414" stroke-width="2.5"/><rect x="50" y="69" width="20" height="9" fill="#141414"/><rect x="36" y="78" width="48" height="5" rx="2.5" fill="#141414"/><rect x="16" y="11" width="27" height="48" rx="4" fill="#141414"/><rect x="20" y="44" width="19" height="7" rx="2" fill="#FFD400"/><rect x="54" y="16" width="52" height="8" rx="4" fill="#EEF2FB"/><rect x="54" y="30" width="52" height="8" rx="4" fill="#FFD400"/><rect x="58" y="32" width="36" height="4" rx="2" fill="#141414"/><rect x="54" y="44" width="52" height="8" rx="4" fill="#EEF2FB"/></svg>
+        <p class="pconly-t">動画編集はパソコンからご利用ください</p>
+        <p class="vnote">台本はそのままコピーして使えます。</p>
+        <button id="copyUrl" class="cp full" type="button">このページのURLをコピー</button>
+      </div>
+    </section>
+    <section id="video" class="results video" aria-labelledby="vh" hidden>
+      <div class="vhead">
+        <h2 id="vh">動画に字幕を入れる</h2>
+        <button id="vClose" class="link x" type="button">閉じる</button>
+      </div>
+      <p class="hint">動画はこの端末の中だけで処理します。どこにも送られません。</p>
+      <p class="vmeta"><span id="vRemain"></span><span id="vScript" class="vscript"></span></p>
+      <div id="vLimit" class="vlimit" hidden role="alert">
+        <strong>上限に達しました</strong>
+        <p>動画の書き出しは1人2回までです。ご利用ありがとうございました。</p>
+      </div>
+      <label id="vTextWrap" class="field vtextwrap" hidden>
+        <span>字幕にする文</span>
+        <textarea id="vText" rows="4" maxlength="3000" placeholder="台本をそのまま貼るか、字幕にしたい文を1行ずつ書いてください"></textarea>
+      </label>
+      <div id="vPick" class="vpick">
+        <label class="cp vfile">動画を選ぶ<input id="vFile" type="file" accept="video/*"></label>
+        <p id="vFileName" class="vnote">縦長の動画がおすすめです</p>
+      </div>
+      <div id="vErr" class="notice" hidden role="alert"></div>
+      <div id="vEdit" hidden>
+        <div id="vStage" class="vstage">
+          <video id="vPrev" playsinline preload="auto" controls></video>
+          <canvas id="vOverlay" aria-hidden="true"></canvas>
+        </div>
+        <p id="vTime" class="vtime"></p>
+        <div class="group">
+          <p class="label">カット(頭と終わり)</p>
+          <div id="vCut" class="vrows"></div>
+          <p id="vCutLen" class="vnote"></p>
+        </div>
+        <div class="group">
+          <div class="vcaps-head">
+            <p id="vCapsLabel" class="label">字幕(台本から自動で入れました)</p>
+            <button id="vRedo" class="link x" type="button">並べ直す</button>
+          </div>
+          <p class="vnote">時間は0.1秒ずつ直せます。「再生」でその字幕の所だけ確かめられます。</p>
+          <ol id="vCaps" class="vcaps"></ol>
+        </div>
+      </div>
+      <div id="vWork" class="vwork" hidden>
+        <p id="vPct" class="vpct" aria-live="polite"></p>
+        <div class="vprog"><i id="vBar"></i></div>
+        <p class="vnote">書き出し中は画面を開いたままにしてください。</p>
+        <button id="vCancel" class="cp full" type="button">やめる</button>
+      </div>
+      <p id="vNeed" class="need vneed"></p>
+      <button id="vGo" class="btn primary yel vgo" type="button" hidden>字幕入りで書き出す</button>
+      <div id="vResult" class="vresult" hidden>
+        <p class="label">できあがり</p>
+        <video id="vOutVideo" playsinline controls preload="metadata"></video>
+        <p id="vOutInfo" class="vnote"></p>
+        <a id="vDl" class="btn primary yel vdl" href="#">動画を保存する</a>
+        <button id="vShare" class="cp full" type="button" hidden>共有して保存</button>
+      </div>
+    </section>
+    <div id="msg" class="notice" hidden role="alert"></div>
+  </main>
+
+  <div class="bar" id="bar">
+    <div id="need" class="need sr" aria-live="polite"></div>
+    <div id="progress" class="progress" hidden><i></i></div>
+    <div class="bar-row">
+      <button id="again" class="btn sub" type="button" hidden>もう一度つくる</button>
+      <button id="go" class="btn primary" type="button">台本をつくる</button>
+      <button id="copyAll" class="btn primary" type="button" hidden>全部コピー</button>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="config.js"></script>
+<script src="video.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
