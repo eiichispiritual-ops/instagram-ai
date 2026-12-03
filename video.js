@@ -1,18 +1,20 @@
-// 動画に字幕を入れて書き出す(端末の中だけで処理し、動画はどこにも送らない)
-// 書き出しは WebCodecs(同梱の Mediabunny)で mp4、だめなら webm。WebCodecs が無い端末は canvas+MediaRecorder(実時間)
+// 動画に字幕を入れて書き出す。動画と音声は端末の中だけで処理し、どこにも送らない(送るのは字幕の文だけ=字幕の自動整形)
+// 書き出しは WebCodecs(同梱の Mediabunny)で mp4。WebCodecs が無い端末は canvas+MediaRecorder(実時間)
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
   // 上限は実測で決めた値。書き出した動画は書き終わるまでメモリに置くため、長さに比例してメモリが増える
   // (Chrome で 1秒あたり約3.4MB、Safari で約5.5MB)。元の動画は少しずつ読むので、大きさ(4K 136MB・10分 425MB で確認)はメモリにほぼ効かない
-  const MAX_BYTES = 1024 * 1024 * 1024; // 選べる動画の大きさ
+  const MB = 1024 * 1024;
+  const MAX_BYTES = 1024 * MB; // 選べる動画の大きさ
   const MAX_SRC_SEC = 10 * 60; // 選べる動画の長さ
   const MAX_OUT_SEC = 180; // 書き出せる長さ(カット後)
   const OUT_LONG = 1920, OUT_SHORT = 1080, BITRATE = 6e6;
   const CAP_MAX = 28; // 字幕1枚の最大文字数
   const MB_URL = "vendor/mediabunny/mediabunny.min.mjs";
+  const JOB = "app:v1:vjob"; // 書き出し中の控え(タブが落ちたときに次回伝える)
 
-  // 動画編集はパソコンだけで出す。スマホ・タブレットは台本のコピーまで
+  // 動画編集はパソコンだけで出す。スマホ・タブレットは台本のコピーまで。PC かどうかの判定はこの関数だけ
   // UA だけに頼らず組み合わせて判定する(e は deviceEnv() の形。テストからも呼べるよう純粋な関数にしている)
   function isPcEditor(e) {
     const ua = String(e.ua || ""), tp = e.maxTouchPoints || 0;
@@ -40,17 +42,21 @@
 
   const MSG = {
     unsupported: "このブラウザでは動画の書き出しができません。Chrome・Edge・Safariの最新版でお試しください。",
-    too_big: `動画が大きすぎます。${Math.round(MAX_BYTES / 1024 / 1024 / 1024)}GBまでの動画を選んでください。`,
+    too_big: `動画が大きすぎます。${Math.round(MAX_BYTES / 1024 / MB)}GBまでの動画を選んでください。`,
     too_long: `動画が長すぎます。${MAX_SRC_SEC / 60}分までの動画を選んでください。`,
     not_video: "動画のファイルを選んでください。",
     codec: "この動画の形式は、このブラウザでは読み込めません。iPhoneで撮った動画は、iPhoneの「設定」→「カメラ」→「フォーマット」で「互換性優先」にして撮ると読み込めます。",
+    hdr: "HDRで撮った動画は、書き出すと色が薄く変わることがあります。気になるときは、iPhoneの「設定」→「カメラ」→「ビデオ撮影」で「HDRビデオ」をオフにして撮ってください。",
     hidden: "画面が切り替わったため、書き出しを止めました。回数は減っていません。画面を開いたまま、もう一度おしてください。",
     failed: "うまく書き出せませんでした。回数は減っていません。動画を短くカットするか、ほかの動画でお試しください。",
     memory: "端末のメモリが足りず、書き出せませんでした。回数は減っていません。動画を短くカットしてお試しください。",
+    crashed: "前回は書き出しの途中で止まりました(端末のメモリが足りなかった可能性があります)。回数は減っていません。動画を短くカットして、もう一度お試しください。",
+    webm: "このブラウザでは、Instagramに上げられる形式(mp4)で書き出せません。Chrome・Edge・Safariでお試しください。",
     net: "通信がうまくいきませんでした。電波のよい所でもう一度おしてください。回数は減っていません。",
+    closed: "このリンクは終了しました。",
   };
 
-  const v = { ctx: null, edited: false, file: null, url: null, dur: 0, cut: [0, 0], caps: [], body: "", engine: null, mb: null, busy: false, conv: null, outUrl: null, w: 0, h: 0 };
+  const v = { ctx: null, edited: false, file: null, url: null, dur: 0, cut: [0, 0], caps: [], items: [], body: "", engine: null, mb: null, busy: false, conv: null, outUrl: null, w: 0, h: 0, assistKey: null, assistItems: null, assistSeq: 0, restore: null };
   const fmt = (t) => (Math.round(t * 10) / 10).toFixed(1);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const r1 = (x) => Math.round(x * 10) / 10;
@@ -76,29 +82,43 @@
     }
     return out;
   }
-  // カットした範囲に、文字数の比で切れ目なく並べる
-  function distribute(texts, a, b) {
-    const w = texts.map((t) => Math.max(3, t.replace(/[\s、。「」！？!?]/g, "").length));
+  const localItems = (body) => splitScript(body).map((text) => ({ text }));
+  // カットした範囲に、重み(字幕補助の秒数の提案。無ければ文字数)の比で切れ目なく並べる
+  function distribute(items, a, b) {
+    items = items.map((x) => (typeof x === "string" ? { text: x } : x));
+    const w = items.map((x) => (x.w > 0 ? x.w : Math.max(3, x.text.replace(/[\s、。「」！？!?]/g, "").length)));
     const sum = w.reduce((x, y) => x + y, 0) || 1;
     let t = a;
-    return texts.map((text, i) => {
-      const s = t; t = i === texts.length - 1 ? b : t + ((b - a) * w[i]) / sum;
-      return { text, s: r1(s), e: r1(t) };
+    return items.map((x, i) => {
+      const s = t; t = i === items.length - 1 ? b : t + ((b - a) * w[i]) / sum;
+      return { text: x.text, lines: x.lines || null, em: x.em || "", s: r1(s), e: r1(t) };
     });
   }
-  const capAt = (t) => { for (const c of v.caps) if (t >= c.s && t < c.e) return c.text; return ""; };
+  const capAt = (t) => { for (const c of v.caps) if (t >= c.s && t < c.e) return c; return null; };
 
   // ---- 字幕の描画(プレビューと焼き込みで同じ関数) ----
   const FONT = '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
   const NO_HEAD = /^[、。，．・ー」』）)！？!?ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/;
+  const SEG = typeof Intl === "object" && Intl.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+  // 語の切れ目で分ける。助詞など(ひらがな1〜2文字)と行頭に来てはいけない文字は前の語に付ける
+  function words(text) {
+    const raw = SEG ? [...SEG.segment(text)].map((x) => x.segment) : [...text];
+    const out = [];
+    for (const w of raw) {
+      if (out.length && (NO_HEAD.test(w) || /^[ぁ-ん]{1,2}$/.test(w))) out[out.length - 1] += w;
+      else out.push(w);
+    }
+    return out;
+  }
   function wrapAt(g, text, maxW) {
     const lines = []; let cur = "";
-    for (const ch of text) {
-      if (cur && g.measureText(cur + ch).width > maxW && !NO_HEAD.test(ch)) {
-        const k = cur.lastIndexOf("、"); // 読点の後ろで折れるならそこで
-        if (k >= cur.length * 0.6 && k < cur.length - 1) { lines.push(cur.slice(0, k + 1)); cur = cur.slice(k + 1) + ch; }
-        else { lines.push(cur); cur = ch; }
-      } else cur += ch;
+    for (const w of words(text)) {
+      if (cur && g.measureText(cur + w).width > maxW) { lines.push(cur); cur = ""; }
+      if (g.measureText(w).width > maxW) { // 1語で幅を超えるときだけ文字で折る
+        for (const ch of w) {
+          if (cur && g.measureText(cur + ch).width > maxW && !NO_HEAD.test(ch)) { lines.push(cur); cur = ch; } else cur += ch;
+        }
+      } else cur += w;
     }
     if (cur) lines.push(cur);
     return lines;
@@ -111,18 +131,26 @@
     const lines = wrapAt(g, text, Math.min(maxW, Math.max(even, maxW * 0.5)));
     return lines.length === first.length ? lines : first;
   }
-  function drawCaption(g, W, H, text) {
-    if (!text) return;
+  function drawCaption(g, W, H, cap) {
+    if (!cap || !cap.text) return;
     const size = Math.round(Math.min(W, H * 0.5625) * 0.06);
     g.save();
     g.font = `900 ${size}px ${FONT}`;
-    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    const lines = wrap(g, text, W * 0.84);
+    g.textAlign = "left"; g.textBaseline = "middle"; g.lineJoin = "round";
+    const maxW = W * 0.84;
+    // 字幕補助の改行が幅に収まればそれを使い、収まらなければ端末で折り直す
+    const lines = cap.lines && cap.lines.join("") === cap.text && cap.lines.every((l) => g.measureText(l).width <= maxW) ? cap.lines : wrap(g, cap.text, maxW);
     const lh = size * 1.32, bottom = H * 0.76;
+    let rest = cap.em || ""; // 強調語(1枚に1語)は黄色で塗る
     lines.forEach((l, i) => {
       const y = bottom - (lines.length - 1 - i) * lh;
-      g.lineWidth = size * 0.2; g.strokeStyle = "#141414"; g.strokeText(l, W / 2, y);
-      g.fillStyle = "#ffffff"; g.fillText(l, W / 2, y);
+      const x0 = W / 2 - g.measureText(l).width / 2;
+      g.lineWidth = size * 0.2; g.strokeStyle = "#141414"; g.strokeText(l, x0, y);
+      const k = rest ? l.indexOf(rest) : -1;
+      const parts = k >= 0 ? [[l.slice(0, k), "#ffffff"], [rest, "#FFD400"], [l.slice(k + rest.length), "#ffffff"]] : [[l, "#ffffff"]];
+      if (k >= 0) rest = "";
+      let x = x0;
+      for (const [s, c] of parts) { if (!s) continue; g.fillStyle = c; g.fillText(s, x, y); x += g.measureText(s).width; }
     });
     g.restore();
   }
@@ -150,6 +178,8 @@
     return ["video/mp4;codecs=avc1.42E028,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"]
       .find((m) => MediaRecorder.isTypeSupported(m)) || null;
   }
+  // mp4 で書き出せない(webm になる)方式か。Instagram は webm を受け付けないため、回数を使う前に止める
+  const webmOnly = (engine) => engine === "wc-webm" || (engine === "mr" && !/mp4/.test(mrMime() || ""));
   function outSize(dw, dh) {
     const s = Math.min(1, OUT_SHORT / Math.min(dw, dh), OUT_LONG / Math.max(dw, dh));
     return [Math.round((dw * s) / 2) * 2, Math.round((dh * s) / 2) * 2];
@@ -159,11 +189,15 @@
   function err(t) { const e = $("vErr"); e.textContent = t || ""; e.hidden = !t; if (t) e.scrollIntoView({ behavior: "smooth", block: "center" }); }
   function remainText() { const n = v.ctx.remaining(); const b = document.createElement("b"); b.textContent = n; $("vRemain").replaceChildren("書き出しのこり ", b, "回"); return n; }
   function showLimit() {
-    $("vLimit").hidden = false; $("vPick").hidden = true; $("vEdit").hidden = true; $("vGo").hidden = true;
+    $("vLimit").hidden = false; $("vPick").hidden = true; $("vEdit").hidden = true; $("vGo").hidden = true; syncBar();
   }
+  // 固定バーの「字幕入りで書き出す」は本文のボタンと同じ状態にする
+  function syncBar() { const b = $("barExport"); if (!b) return; b.disabled = $("vGo").disabled; b.classList.toggle("off", $("vGo").hidden || $("vGo").disabled); }
 
   // 台本の上の行を2つだけ見せる(長い時は省略)
   function scriptHead() { const l = splitScript(v.body); $("vScript").textContent = l.length ? l.slice(0, 2).join(" / ") + " …" : ""; }
+  function loadJob() { try { return JSON.parse(localStorage.getItem(JOB)); } catch { return null; } }
+  function clearJob() { try { localStorage.removeItem(JOB); } catch {} }
   // body が空なら「動画編集だけ先に始める」: 字幕にする文を手で入れる(台本の貼り付けも可)
   async function open(body) {
     if (!CAN_EDIT) return;
@@ -172,16 +206,42 @@
     v.body = manual ? $("vText").value : body;
     $("vCapsLabel").textContent = manual ? "字幕(上の文から自動で入れました)" : "字幕(台本から自動で入れました)";
     $("video").hidden = false; err("");
+    if (v.ctx.onToggle) v.ctx.onToggle(true);
     scriptHead();
-    if (v.file) { v.caps = distribute(splitScript(v.body), v.cut[0], v.cut[1]); v.edited = false; renderCaps(); drawPreview(true); }
+    v.items = localItems(v.body); v.assistKey = null;
+    if (v.file) { v.caps = distribute(v.items, v.cut[0], v.cut[1]); v.edited = false; renderCaps(); drawPreview(true); assist(); }
     $("video").scrollIntoView({ behavior: "smooth", block: "start" });
+    // 前回の書き出しの途中でタブが落ちていたら伝え、字幕を戻せるようにしておく
+    const job = loadJob();
+    if (job) { clearJob(); err(MSG.crashed); v.restore = job; }
     const left = remainText();
     if (left <= 0) return showLimit();
     if (v.engine === null) {
       v.engine = (await pickEngine()) || "";
       if (!v.engine) { err(MSG.unsupported); $("vPick").hidden = true; }
+      else if (webmOnly(v.engine)) err(MSG.webm);
       if (v.file) checkGo(); // 調べ終わる前に動画を選んでいた場合
     }
+    syncBar();
+  }
+  function close() {
+    if ($("video").hidden) return;
+    $("vPrev").pause(); $("video").hidden = true;
+    if (v.ctx && v.ctx.onToggle) v.ctx.onToggle(false);
+  }
+
+  // HEVC(読めない)・HDR(色が変わる)を、編集を始める前に調べる
+  async function inspect(file) {
+    if (typeof VideoDecoder !== "function") return { ok: true };
+    try {
+      const MB = await loadMB();
+      const input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.BlobSource(file) });
+      const vt = await input.getPrimaryVideoTrack();
+      if (!vt) return { ok: false, msg: MSG.codec };
+      if (!(await vt.canDecode())) return { ok: false, msg: MSG.codec };
+      let hdr = false; try { hdr = !!(await vt.hasHighDynamicRange()); } catch {}
+      return { ok: true, hdr, codec: vt.codec };
+    } catch { return { ok: true }; } // 調べられないときは再生できるかどうかに任せる
   }
 
   function onPick(e) {
@@ -194,19 +254,51 @@
     const pv = $("vPrev");
     if (v.url) URL.revokeObjectURL(v.url);
     v.file = f; v.url = URL.createObjectURL(f);
-    pv.onerror = () => { err(MSG.codec); $("vEdit").hidden = true; };
-    pv.onloadedmetadata = () => {
+    pv.onerror = () => { err(MSG.codec); $("vEdit").hidden = true; $("vGo").hidden = true; syncBar(); };
+    pv.onloadedmetadata = async () => {
       const d = pv.duration;
       if (!isFinite(d) || d <= 0) return err(MSG.codec);
-      if (d > MAX_SRC_SEC) { $("vEdit").hidden = true; return err(MSG.too_long); }
-      v.dur = r1(d); v.cut = [0, v.dur];
+      if (d > MAX_SRC_SEC) { $("vEdit").hidden = true; $("vGo").hidden = true; syncBar(); return err(MSG.too_long); }
+      const ins = await inspect(f);
+      if (!ins.ok) { $("vEdit").hidden = true; $("vGo").hidden = true; syncBar(); return err(ins.msg); }
+      v.dur = r1(d); v.cut = [0, Math.min(v.dur, MAX_OUT_SEC)];
       [v.w, v.h] = outSize(pv.videoWidth, pv.videoHeight);
-      v.caps = distribute(splitScript(v.body), 0, v.dur); v.edited = false;
+      v.items = localItems(v.body);
+      v.caps = distribute(v.items, v.cut[0], v.cut[1]); v.edited = false;
+      // 前回落ちた書き出しの字幕を戻す(同じ文のときだけ)
+      if (v.restore && v.restore.body === v.body && Array.isArray(v.restore.caps)) {
+        v.caps = v.restore.caps.map((c) => ({ text: String(c.text), lines: null, em: c.em || "", s: r1(+c.s), e: r1(+c.e) })).filter((c) => c.e <= v.dur);
+        v.cut = [clamp(+v.restore.cut[0], 0, v.dur), clamp(+v.restore.cut[1], 0, v.dur)]; v.edited = true;
+      }
+      v.restore = null;
       $("vEdit").hidden = false; $("vResult").hidden = true; $("vGo").hidden = false;
-      $("vFileName").textContent = `${f.name}(${fmt(d)}秒・${Math.round(f.size / 1024 / 1024)}MB)`;
+      $("vFileName").textContent = `${f.name}(${fmt(d)}秒・${Math.round(f.size / MB)}MB)`;
+      if (ins.hdr) err(MSG.hdr);
       renderCut(); renderCaps(); fitStage(); drawPreview(); checkGo();
+      assist();
     };
     pv.src = v.url; pv.load();
+  }
+
+  // 字幕補助(サーバ経由)。字幕の文と長さだけを送る。結果が来なければ端末の区切りのまま(案内は出さない)
+  async function assist(force) {
+    if (!v.file || !v.ctx.captions || v.edited) return;
+    const text = v.body.trim(); if (!text) return;
+    const len = r1(v.cut[1] - v.cut[0]);
+    const key = text + "\n" + len;
+    if (v.assistKey === key && v.assistItems && !force) { v.items = v.assistItems; v.caps = distribute(v.items, v.cut[0], v.cut[1]); renderCaps(); drawPreview(true); return; }
+    if (v.assistKey === key && !force) return;
+    v.assistKey = key; v.assistItems = null;
+    const my = ++v.assistSeq;
+    $("vAssist").textContent = "字幕の区切りを整えています…";
+    let r = null; try { r = await v.ctx.captions(text, len); } catch {}
+    if (my !== v.assistSeq) return;
+    $("vAssist").textContent = "";
+    if (!r || !Array.isArray(r.captions) || !r.captions.length || v.edited) return;
+    v.assistItems = r.captions.filter((c) => c && typeof c.text === "string" && c.text).map((c) => ({ text: c.text, w: +c.sec || 0, lines: Array.isArray(c.lines) ? c.lines : null, em: c.emphasis || "" }));
+    if (!v.assistItems.length) return;
+    v.items = v.assistItems;
+    v.caps = distribute(v.items, v.cut[0], v.cut[1]); renderCaps(); drawPreview(true);
   }
 
   function fitStage() {
@@ -216,16 +308,16 @@
     const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
   }
-  let lastCap = null;
+  let lastCap;
   function drawPreview(force) {
     const pv = $("vPrev"), c = $("vOverlay"), t = pv.currentTime;
-    const text = capAt(t);
+    const cap = capAt(t);
     $("vTime").textContent = `${fmt(t)} / ${fmt(v.dur)}秒`;
     document.querySelectorAll("#vCaps li").forEach((li, i) => li.classList.toggle("now", v.caps[i] && t >= v.caps[i].s && t < v.caps[i].e));
-    if (text === lastCap && !force) return;
-    lastCap = text;
+    if (cap === lastCap && !force) return;
+    lastCap = cap;
     const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
-    drawCaption(g, c.width, c.height, text);
+    drawCaption(g, c.width, c.height, cap);
   }
   let stopAt = null, raf = 0;
   function tick() {
@@ -269,34 +361,60 @@
   // 字幕の時間を手で直すまでは、カットに合わせて自動で並べ直す
   function afterCut() {
     renderCut(); checkGo();
-    if (!v.edited) { v.caps = distribute(splitScript(v.body), v.cut[0], v.cut[1]); renderCaps(); }
+    if (!v.edited) { v.caps = distribute(v.items, v.cut[0], v.cut[1]); renderCaps(); }
   }
   function seek(t) { const pv = $("vPrev"); pv.pause(); stopAt = null; pv.currentTime = t; }
 
+  // 字幕の一覧: 1枚1段(番号・文・再生と開始の時間)。終わりは次の字幕の開始と同じ(「くわしく直す」で個別に)
+  function setStart(i, x) {
+    const c = v.caps[i], prev = v.caps[i - 1];
+    v.edited = true;
+    c.s = clamp(x, prev ? r1(prev.s + 0.1) : 0, r1(c.e - 0.1));
+    if (prev) prev.e = c.s;
+  }
+  function setEnd(i, x) {
+    const c = v.caps[i], next = v.caps[i + 1];
+    v.edited = true;
+    c.e = clamp(x, r1(c.s + 0.1), next ? r1(next.e - 0.1) : v.dur);
+    if (next) next.s = c.e;
+  }
   function renderCaps() {
     const box = $("vCaps"); box.innerHTML = "";
     v.caps.forEach((c, i) => {
       const li = document.createElement("li");
       const txt = document.createElement("input"); txt.type = "text"; txt.className = "vtext"; txt.value = c.text; txt.maxLength = 60; txt.setAttribute("aria-label", `字幕${i + 1}の文字`);
-      txt.addEventListener("input", () => { c.text = txt.value; drawPreview(true); });
-      const setS = (x) => { v.edited = true; c.s = clamp(x, 0, r1(c.e - 0.1)); renderCaps(); seek(c.s); drawPreview(true); };
-      const setE = (x) => { v.edited = true; c.e = clamp(x, r1(c.s + 0.1), v.dur); renderCaps(); seek(Math.max(c.s, r1(c.e - 0.1))); drawPreview(true); };
+      txt.addEventListener("input", () => { c.text = txt.value; c.lines = null; if (c.em && !c.text.includes(c.em)) c.em = ""; drawPreview(true); });
       const play = document.createElement("button"); play.type = "button"; play.className = "vs play"; play.textContent = "再生";
       play.setAttribute("aria-label", `字幕${i + 1}を再生`);
       play.addEventListener("click", () => playRange(c.s, c.e));
       const head = document.createElement("div"); head.className = "vcap-head";
       const n = document.createElement("span"); n.className = "vn"; n.textContent = String(i + 1);
       head.append(n, txt);
-      li.append(head, stepper("開始", c.s, setS), stepper("終了", c.e, setE, play));
+      const sRow = stepper("開始", c.s, (x) => { setStart(i, x); renderCaps(); seek(v.caps[i].s); drawPreview(true); }, play);
+      const eRow = stepper("終了", c.e, (x) => { setEnd(i, x); renderCaps(); seek(Math.max(v.caps[i].s, r1(v.caps[i].e - 0.1))); drawPreview(true); });
+      eRow.classList.add("vend");
+      li.append(head, sRow, eRow);
       box.appendChild(li);
     });
+  }
+  // 再生しながら押す: いま出ている字幕の次の字幕を、いまの位置から始める
+  function tap() {
+    const t = r1($("vPrev").currentTime);
+    let i = v.caps.findIndex((c) => t >= c.s && t < c.e);
+    if (i < 0 || i >= v.caps.length - 1) return;
+    if (t - v.caps[i].s < 0.1) return;
+    setStart(i + 1, t); renderCaps(); drawPreview(true);
   }
 
   function checkGo() {
     const len = v.cut[1] - v.cut[0];
-    const over = len > MAX_OUT_SEC;
-    $("vGo").disabled = v.busy || !v.file || over || !v.engine;
-    $("vNeed").textContent = over ? `書き出せるのは${MAX_OUT_SEC}秒までです。カットで短くしてください` : "";
+    const over = len > MAX_OUT_SEC, left = v.ctx.remaining(), webm = webmOnly(v.engine);
+    $("vGo").hidden = !v.file || left <= 0 || $("vEdit").hidden;
+    $("vGo").disabled = v.busy || !v.file || over || !v.engine || webm;
+    $("vNeed").textContent = left <= 0 ? "書き出しの回数はすべて使いました。できた動画は下から保存できます。"
+      : over ? `書き出せるのは${MAX_OUT_SEC}秒までです。カットで短くしてください`
+      : webm ? MSG.webm : "";
+    syncBar();
   }
 
   // ---- 書き出し ----
@@ -336,6 +454,7 @@
     const hasAudio = !!(await input.getPrimaryAudioTrack());
     if (hasAudio && conv.discardedTracks.some((d) => d.track.type === "audio")) throw Object.assign(new Error("audio"), { code: "audio" });
     v.conv = conv;
+    if (v.stopReq) conv.cancel(); // 準備中に画面を離れていた
     conv.onProgress = (p) => progress(p);
     await conv.execute();
     v.conv = null;
@@ -372,14 +491,12 @@
       const finish = (e) => {
         if (done) return; done = true;
         el.pause(); if (ac) ac.close().catch(() => {});
-        document.removeEventListener("visibilitychange", onHide);
         if (e) { try { if (rec && rec.state !== "inactive") rec.stop(); } catch {} return reject(e); }
         rec.onstop = () => resolve({ blob: new Blob(chunks, { type: mime.split(";")[0] }), ext: /mp4/.test(mime) ? "mp4" : "webm" });
         rec.stop();
       };
-      const onHide = () => { if (document.hidden) finish(Object.assign(new Error("hidden"), { code: "hidden" })); };
-      document.addEventListener("visibilitychange", onHide);
-      v.conv = { cancel: () => finish(Object.assign(new Error("cancel"), { code: "cancel" })) };
+      v.conv = { cancel: (code) => finish(Object.assign(new Error(code || "cancel"), { code: code || "cancel" })) };
+      if (v.stopReq) return v.conv.cancel("hidden");
       let lastT = -1, lastMove = performance.now();
       const draw = () => {
         if (done) return;
@@ -413,7 +530,7 @@
   }
 
   async function onGo() {
-    if (v.busy || !v.file) return;
+    if (v.busy || !v.file || $("vGo").disabled) return;
     err("");
     if (v.ctx.remaining() <= 0) return showLimit();
     const engine = v.engine;
@@ -422,6 +539,15 @@
     $("vPrev").pause();
     $("vWork").hidden = false; $("vResult").hidden = true; $("vEdit").classList.add("busy");
     progress(0);
+    // 画面を離れたら(どの方式でも)止める。書き出し中は画面の消灯を防ぐ
+    // (書き出しの準備中に離れた場合も、準備ができた所で止める)
+    let hidden = false, lock = null;
+    v.stopReq = false;
+    const onHide = () => { if (!document.hidden) return; hidden = true; v.stopReq = true; if (v.conv) { try { v.conv.cancel("hidden"); } catch {} } };
+    document.addEventListener("visibilitychange", onHide);
+    try { if (navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); } catch {}
+    // タブごと落ちたときに次回伝えるための控え(字幕とカット)。書き終われば消す
+    try { localStorage.setItem(JOB, JSON.stringify({ at: Date.now(), body: v.body, cut: v.cut, caps: v.caps.map((c) => ({ text: c.text, em: c.em, s: c.s, e: c.e })) })); } catch {}
     const t0 = performance.now();
     let res;
     try {
@@ -431,10 +557,11 @@
         try { res = await exportWC(engine === "wc-webm"); }
         catch (e) {
           // 音声だけ扱えない等: 録画方式が使えればそちらで
-          if (e.code === "audio" && canMR() && mrMime()) { startMR(); res = await exportMR(); }
+          if (e.code === "audio" && canMR() && mrMime() && !hidden) { startMR(); res = await exportMR(); }
           else throw e;
         }
       }
+      if (hidden) throw Object.assign(new Error("hidden"), { code: "hidden" });
       const ms = Math.round(performance.now() - t0);
       // 書き出せたときだけ回数を使う
       const c = await v.ctx.consume();
@@ -444,11 +571,16 @@
       }
       showResult(res, ms, engine);
     } catch (e) {
-      if (e && e.code === "cancel") err("");
+      if (hidden || (e && e.code === "hidden")) err(MSG.hidden);
+      else if (e && e.code === "cancel") err("");
       else if (e && MSG[e.code]) err(MSG[e.code]);
       else if (e && (e.name === "RangeError" || /memory|allocation/i.test(String(e.message)))) err(MSG.memory);
       else err(MSG.failed);
     } finally {
+      clearJob();
+      document.removeEventListener("visibilitychange", onHide);
+      v.stopReq = false;
+      if (lock) lock.release().catch(() => {});
       v.busy = false; v.conv = null; $("vWork").hidden = true; $("vEdit").classList.remove("busy");
       remainText(); checkGo();
     }
@@ -461,7 +593,7 @@
     const name = `reel-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${res.ext}`;
     const a = $("vDl"); a.href = v.outUrl; a.download = name;
     $("vOutVideo").src = v.outUrl;
-    $("vOutInfo").textContent = `${res.ext.toUpperCase()}・${(res.blob.size / 1024 / 1024).toFixed(1)}MB・${(ms / 1000).toFixed(1)}秒で書き出しました`;
+    $("vOutInfo").textContent = `${res.ext.toUpperCase()}・${(res.blob.size / MB).toFixed(1)}MB・${(ms / 1000).toFixed(1)}秒で書き出しました`;
     const box = $("vResult"); box.hidden = false;
     box.dataset.ms = String(ms); box.dataset.engine = engine; box.dataset.bytes = String(res.blob.size); box.dataset.ext = res.ext;
     const file = new File([res.blob], name, { type: res.blob.type });
@@ -469,7 +601,6 @@
     sh.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
     sh.onclick = () => navigator.share({ files: [file] }).catch(() => {});
     box.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (v.ctx.remaining() <= 0) { $("vGo").hidden = true; $("vNeed").textContent = "書き出しの上限に達しました"; }
   }
 
   function init(ctx) {
@@ -477,11 +608,13 @@
     $("vFile").addEventListener("change", onPick);
     $("vGo").addEventListener("click", onGo);
     $("vCancel").addEventListener("click", () => { if (v.conv) v.conv.cancel(); });
-    $("vRedo").addEventListener("click", () => { v.edited = false; v.caps = distribute(splitScript(v.body), v.cut[0], v.cut[1]); renderCaps(); drawPreview(true); });
-    $("vClose").addEventListener("click", () => { $("vPrev").pause(); $("video").hidden = true; });
+    $("vRedo").addEventListener("click", () => { v.edited = false; v.items = v.assistItems && v.assistKey === v.body.trim() + "\n" + r1(v.cut[1] - v.cut[0]) ? v.assistItems : localItems(v.body); v.caps = distribute(v.items, v.cut[0], v.cut[1]); renderCaps(); drawPreview(true); assist(); });
+    $("vClose").addEventListener("click", close);
+    $("vTap").addEventListener("click", tap);
+    $("vFine").addEventListener("change", () => $("vCaps").classList.toggle("fine", $("vFine").checked));
     $("vText").addEventListener("input", () => {
       v.body = $("vText").value; scriptHead();
-      if (v.file && !v.edited) { v.caps = distribute(splitScript(v.body), v.cut[0], v.cut[1]); renderCaps(); drawPreview(true); }
+      if (v.file && !v.edited) { v.items = localItems(v.body); v.assistKey = null; v.caps = distribute(v.items, v.cut[0], v.cut[1]); renderCaps(); drawPreview(true); }
     });
     const pv = $("vPrev");
     pv.addEventListener("play", () => { if (pv.currentTime < v.cut[0] || pv.currentTime >= v.cut[1] - 0.05) pv.currentTime = v.cut[0]; if (stopAt === null) stopAt = v.cut[1]; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); });
@@ -490,5 +623,8 @@
     window.addEventListener("resize", () => { if (v.file) { fitStage(); drawPreview(true); } });
   }
 
-  window.VIDEO = { init, open, splitScript, distribute, isPcEditor, deviceEnv, canEdit: CAN_EDIT, LIMITS: { MAX_BYTES, MAX_SRC_SEC, MAX_OUT_SEC } };
+  window.VIDEO = {
+    init, open, close, splitScript, distribute, words, isPcEditor, deviceEnv, canEdit: CAN_EDIT,
+    LIMITS: { MAX_BYTES, MAX_SRC_SEC, MAX_OUT_SEC, OUT_LONG, OUT_SHORT, BITRATE },
+  };
 })();

@@ -24,14 +24,23 @@
   <div class="closed-card">
     <h1 id="closedTitle">このリンクは終了しました</h1>
     <p id="closedMsg">ご参加ありがとうございました。</p>
+    <button id="reopen" class="btn primary yel reopen" type="button" hidden>もう一度ひらく</button>
+  </div>
+  <div id="closedKeep" class="closed-keep" hidden>
+    <p class="label">作った台本(この端末に残っています)</p>
+    <div id="closedCards" class="keep-cards"></div>
   </div>
 </div>
 
 <div id="app" hidden>
   <header class="top">
     <div class="brand"><svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="#D6246E"><rect data-part="bracket" x="4" y="4" width="20" height="7" rx="1"/><rect x="4" y="4" width="7" height="22" rx="1"/><rect x="24" y="37" width="20" height="7" rx="1"/><rect x="37" y="22" width="7" height="22" rx="1"/></g><g fill="none" transform="rotate(-4 24 24)"><rect data-part="marker" x="13" y="18" width="22" height="12" rx="2" fill="#FFD400"/><rect x="16" y="22" width="16" height="4" rx="2" fill="#141414"/></g></svg><span class="word">インスタ台本AI</span><span id="demoTag" class="demo-tag" hidden>デモ版</span></div>
-    <div id="remain" class="remain" aria-live="polite"></div>
+    <div class="remain-wrap"><div id="remain" class="remain" aria-live="polite"></div><div id="until" class="until" hidden></div></div>
   </header>
+  <div id="inApp" class="inapp" hidden>
+    <p>Safari(またはChrome)で開くと、台本が端末に残ります。</p>
+    <button id="inAppCopy" class="cp" type="button">このページのURLをコピー</button>
+  </div>
 
   <section id="hero" class="hero" aria-labelledby="ht">
     <h1 id="ht">ジャンルと型を選んで、<br><mark>2つ書くだけ。</mark></h1>
@@ -62,8 +71,9 @@
   </section>
 
   <div id="limit" class="limit" hidden role="alert">
-    <h2>上限に達しました</h2>
+    <h2 id="limitTitle">上限に達しました</h2>
     <p id="limitMsg">ご利用ありがとうございました。</p>
+    <button id="limitVideo" class="cp full" type="button" hidden>動画編集をひらく</button>
     <button id="demoReset" class="cp demo-reset" type="button" hidden>デモをはじめからやり直す</button>
   </div>
 
@@ -118,6 +128,7 @@
       <h2>できあがり</h2>
       <div class="res-count"><b><i id="resN">0</i><small>本</small></b><p class="hint">コピーして、撮影メモに貼ってください。</p></div>
       <div id="cards"></div>
+      <div id="older" hidden></div>
       <div id="pcOnly" class="pconly" hidden>
         <svg class="ill pc" viewBox="0 0 120 84" role="img" aria-label="パソコンで動画に字幕を入れる"><rect x="1.25" y="1.25" width="117.5" height="67.5" rx="8" fill="#FFFFFF" stroke="#141414" stroke-width="2.5"/><rect x="50" y="69" width="20" height="9" fill="#141414"/><rect x="36" y="78" width="48" height="5" rx="2.5" fill="#141414"/><rect x="16" y="11" width="27" height="48" rx="4" fill="#141414"/><rect x="20" y="44" width="19" height="7" rx="2" fill="#FFD400"/><rect x="54" y="16" width="52" height="8" rx="4" fill="#EEF2FB"/><rect x="54" y="30" width="52" height="8" rx="4" fill="#FFD400"/><rect x="58" y="32" width="36" height="4" rx="2" fill="#141414"/><rect x="54" y="44" width="52" height="8" rx="4" fill="#EEF2FB"/></svg>
         <p class="pconly-t">動画編集はパソコンからご利用ください</p>
@@ -130,7 +141,7 @@
         <h2 id="vh">動画に字幕を入れる</h2>
         <button id="vClose" class="link x" type="button">閉じる</button>
       </div>
-      <p class="hint">動画はこの端末の中だけで処理します。どこにも送られません。</p>
+      <p class="hint">動画と音声は、この端末の中だけで処理します。送るのは字幕の文だけです。</p>
       <p class="vmeta"><span id="vRemain"></span><span id="vScript" class="vscript"></span></p>
       <div id="vLimit" class="vlimit" hidden role="alert">
         <strong>上限に達しました</strong>
@@ -146,12 +157,17 @@
       </div>
       <div id="vErr" class="notice" hidden role="alert"></div>
       <div id="vEdit" hidden>
-        <div id="vStage" class="vstage">
-          <video id="vPrev" playsinline preload="auto" controls></video>
-          <canvas id="vOverlay" aria-hidden="true"></canvas>
+        <div class="vleft">
+          <div id="vStage" class="vstage">
+            <video id="vPrev" playsinline preload="auto" controls></video>
+            <canvas id="vOverlay" aria-hidden="true"></canvas>
+          </div>
+          <p id="vTime" class="vtime"></p>
+          <button id="vTap" class="cp full vtap" type="button">ここで次の字幕へ</button>
+          <p class="vnote vtapnote">再生しながら、字幕が切り替わる所で押すと、次の字幕がそこから始まります。</p>
         </div>
-        <p id="vTime" class="vtime"></p>
-        <div class="group">
+        <div class="vright">
+        <div class="group vcutg">
           <p class="label">カット(頭と終わり)</p>
           <div id="vCut" class="vrows"></div>
           <p id="vCutLen" class="vnote"></p>
@@ -159,26 +175,31 @@
         <div class="group">
           <div class="vcaps-head">
             <p id="vCapsLabel" class="label">字幕(台本から自動で入れました)</p>
-            <button id="vRedo" class="link x" type="button">並べ直す</button>
+            <button id="vRedo" class="link x" type="button">整え直す</button>
           </div>
-          <p class="vnote">時間は0.1秒ずつ直せます。「再生」でその字幕の所だけ確かめられます。</p>
+          <p id="vAssist" class="vnote vassist" aria-live="polite"></p>
+          <p class="vnote">開始の時間は0.1秒ずつ直せます。終わりは次の字幕の開始と同じです。「再生」でその字幕の所だけ確かめられます。</p>
+          <label class="vfine"><input id="vFine" type="checkbox"> 終わりの時間もくわしく直す</label>
           <ol id="vCaps" class="vcaps"></ol>
+        </div>
         </div>
       </div>
       <div id="vWork" class="vwork" hidden>
         <p id="vPct" class="vpct" aria-live="polite"></p>
         <div class="vprog"><i id="vBar"></i></div>
-        <p class="vnote">書き出し中は画面を開いたままにしてください。</p>
+        <p class="vnote">書き出し中は画面を開いたままにしてください。別のアプリに切り替えたり画面を消したりすると止まります(回数は減りません)。</p>
         <button id="vCancel" class="cp full" type="button">やめる</button>
       </div>
       <p id="vNeed" class="need vneed"></p>
       <button id="vGo" class="btn primary yel vgo" type="button" hidden>字幕入りで書き出す</button>
       <div id="vResult" class="vresult" hidden>
         <p class="label">できあがり</p>
+        <div class="vsave">
+          <button id="vShare" class="cp full" type="button" hidden>共有して保存</button>
+          <a id="vDl" class="btn primary yel vdl" href="#">動画を保存する</a>
+        </div>
         <video id="vOutVideo" playsinline controls preload="metadata"></video>
         <p id="vOutInfo" class="vnote"></p>
-        <a id="vDl" class="btn primary yel vdl" href="#">動画を保存する</a>
-        <button id="vShare" class="cp full" type="button" hidden>共有して保存</button>
       </div>
     </section>
     <div id="msg" class="notice" hidden role="alert"></div>
@@ -188,9 +209,10 @@
     <div id="need" class="need sr" aria-live="polite"></div>
     <div id="progress" class="progress" hidden><i></i></div>
     <div class="bar-row">
-      <button id="again" class="btn sub" type="button" hidden>もう一度つくる</button>
+      <button id="again" class="btn sub" type="button" hidden>テーマを変えて作る</button>
       <button id="go" class="btn primary" type="button">台本をつくる</button>
       <button id="copyAll" class="btn primary" type="button" hidden>全部コピー</button>
+      <button id="barExport" class="btn primary yel" type="button" hidden>字幕入りで書き出す</button>
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -29,6 +29,8 @@ p, h1, h2, .chip, .card-tag, .need, .label, .field > span, .rule { word-break: a
 /* ロゴ: カギカッコ+マーカーのシンボル(28px)と文字(16px)。あいだはシンボルの28% */
 .brand { display: flex; align-items: center; min-width: 0; color: var(--ink); font-size: 16px; font-weight: 900; line-height: 24px; letter-spacing: .02em; white-space: nowrap; }
 .brand .mark { flex: none; width: 28px; height: 28px; margin-right: 8px; }
+.remain-wrap { display: flex; flex-direction: column; align-items: flex-end; }
+.until { color: var(--text-sub); font-size: 13px; font-weight: 700; line-height: 16px; white-space: nowrap; }
 .remain { color: var(--ink); font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; }
 .remain b { margin: 0 2px 0 4px; color: var(--pink-deep); font-size: 16px; font-weight: 900; }
 
@@ -69,6 +71,8 @@ button.entry-card .en-t::after { content: ""; flex: none; width: 8px; height: 8p
 /* 作業面(手順1〜3): 全幅の白い帯。帯の切れ目は1px線+墨の下向き三角 */
 main { display: block; }
 .step, .summary { position: relative; padding: 32px 20px; background: var(--bg); border-top: 1px solid var(--line); scroll-margin-top: var(--head-h); }
+/* 固定ヘッダーの下に見出しが隠れないように */
+.limit, .step, #video, .results, .notice { scroll-margin-top: calc(var(--head-h) + 12px); }
 .step::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: 0; margin-left: -8px; border: solid transparent; border-width: 9px 8px 0; border-top-color: var(--ink); }
 h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--ink); font-size: 20px; font-weight: 900; line-height: 30px; letter-spacing: .04em; }
 .num { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--pink); color: #fff; font-size: 16px; font-weight: 900; line-height: 1; letter-spacing: 0; }
@@ -109,6 +113,11 @@ h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var
 .chip.ty.wide .nm { align-self: end; }
 .chip.ty.wide small { grid-column: 2; align-self: start; }
 .chip.ty.wide .thumb { grid-row: 1 / span 2; }
+/* ほかの型: 1列の低い行(サムネ + 名前 + 説明1行) */
+.chip.ty.row { grid-column: 1 / -1; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: auto auto; row-gap: 0; min-height: 64px; padding: 8px 12px; align-items: center; }
+.chip.ty.row .thumb { grid-row: 1 / span 2; width: 27px; height: 36px; }
+.chip.ty.row .nm { align-self: end; }
+.chip.ty.row small { grid-column: 2; align-self: start; }
 .thumb { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .thumb .p { fill: var(--pink); stroke: none; }
 .thumb .pl { stroke: var(--pink); }
@@ -166,6 +175,12 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 .card { padding: 20px; border-radius: 20px; background: #fff; box-shadow: var(--paper); }
 .card-head { display: flex; align-items: center; gap: 10px; }
 .card-tag { min-width: 0; padding: 2px 12px; border-radius: 999px; background: var(--pink-face); color: var(--pink-deep); font-size: 13px; font-weight: 700; line-height: 20px; }
+.card pre.fold { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-bottom: 4px; }
+.card .unfold { margin-bottom: 12px; }
+.card .next { display: grid; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line); }
+.older { margin-top: 24px; }
+.older summary { display: flex; align-items: center; min-height: 48px; color: var(--pink-deep); font-size: 15px; font-weight: 700; cursor: pointer; }
+.older-cards { display: grid; gap: 20px; margin-top: 12px; }
 .card pre { margin: 16px 0 20px; color: var(--ink); white-space: pre-wrap; word-break: break-word; font: 500 16px/1.8 var(--font); font-feature-settings: "palt" 1; }
 .card .vmake { display: flex; justify-content: center; width: 100%; margin-top: 8px; }
 .pconly { margin-top: 20px; padding: 20px; border-radius: 20px; background: #fff; box-shadow: var(--paper); }
@@ -176,12 +191,18 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 .cp.done, .btn.done { border-color: var(--ok); background: var(--ok); color: #fff; box-shadow: none; }
 .btn.done::after { display: none; }
 
+.inapp { padding: 12px 20px; background: var(--pink-face); color: var(--ink); font-size: 13px; font-weight: 700; line-height: 20px; }
+.inapp .cp { min-height: 44px; margin-top: 8px; }
 .notice { margin: 20px; padding: 12px 14px; border: 2px solid var(--pink); border-radius: 12px; background: #fff; color: var(--ink); font-size: 15px; line-height: 1.75; }
 
 /* 下の固定バー(親指の届く位置)。次にすることはボタンの文言に入れる */
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--bg-salmon); border-top: 1px solid var(--line); }
 .bar > * { max-width: 440px; margin-left: auto; margin-right: auto; }
 .bar-row { display: flex; gap: 12px; }
+/* 生成中は待ち時間の案内を固定バーの上に見える形で出す */
+#need:not(.sr) { margin: 0 auto 8px; color: var(--ink); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+#barExport.off { background: #fff; box-shadow: none; color: var(--disabled-text); border-color: var(--line); }
+#barExport.off::after { display: none; }
 .btn { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink); font: 900 16px/24px var(--font); letter-spacing: .02em; text-decoration: none; cursor: pointer; transition: background-color .24s var(--ease), box-shadow .24s var(--ease), transform .1s var(--ease); }
 .btn.primary.ready, #copyAll, .btn.yel { background: var(--yellow); box-shadow: 0 5px 0 var(--yellow-shade); }
 .btn.primary.ready::after, #copyAll::after, .btn.yel::after { content: ""; position: absolute; right: 22px; top: 50%; width: 8px; height: 8px; margin-top: -5px; border: solid var(--ink); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
@@ -210,8 +231,17 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 .closed-card h1, .limit h2 { display: block; margin: 0 0 8px; color: var(--ink); font-size: 20px; font-weight: 900; line-height: 30px; }
 .closed-card p, .limit p { color: var(--text); }
 .limit { width: auto; margin: 20px; }
-.limited .hero, .limited .summary, .limited main > section:not(.results), .limited #go, .limited #need, .limited #progress { display: none; }
-.limited #bar:not(:has(#copyAll:not([hidden]))) { display: none; }
+.limited .hero, .limited .summary, .limited main > section:not(.results):not(.video), .limited #go, .limited #need, .limited #progress, .limited #again { display: none; }
+.limit .cp { margin-top: 16px; }
+.reopen { width: 100%; margin-top: 20px; }
+.closed { align-content: center; gap: 24px; }
+.closed-keep { width: 100%; max-width: 440px; }
+.keep-cards { display: grid; gap: 16px; }
+/* 前に使った人: ヒーローを入口カードだけの小さな帯にする */
+.returning .hero h1, .returning .badges, .returning .hero .deco, .returning .hero .arc { display: none; }
+.returning .stage { margin-top: 0; }
+.returning .en-art { display: none; }
+.limited #bar:not(:has(#copyAll:not([hidden]), #barExport:not([hidden]))) { display: none; }
 
 @media (max-width: 370px) {
   .hero, .step, .results { padding-left: 16px; padding-right: 16px; }
@@ -244,7 +274,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 .vnote { margin: 8px 0 0; color: var(--text-sub); font-size: 13px; line-height: 20px; }
 .vlimit strong { display: block; color: var(--ink); font-size: 20px; font-weight: 900; line-height: 30px; }
 .vlimit p { margin-top: 6px; color: var(--text); font-size: 15px; }
-.vstage { position: relative; width: min(240px, calc(62vh * var(--ar, .5625))); max-width: 100%; margin: 20px auto 0; border-radius: 12px; background: var(--ink); overflow: hidden; aspect-ratio: var(--ar, .5625); }
+.vstage { position: relative; width: min(100%, calc(52vh * var(--ar, .5625))); max-width: 100%; margin: 20px auto 0; border-radius: 12px; background: var(--ink); overflow: hidden; aspect-ratio: var(--ar, .5625); }
 .vstage video, .vstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .vstage canvas { pointer-events: none; }
 .vstage video::-webkit-media-controls-panel { margin-bottom: 0; }
@@ -275,19 +305,28 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 .vprog i { display: block; width: 0; height: 100%; background: var(--pink); transition: width .2s linear; }
 .vwork .cp.full { margin-top: 12px; }
 .vresult { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.vresult video { display: block; width: 100%; max-height: 56vh; border-radius: 12px; background: var(--ink); }
+.vresult video { display: block; width: 100%; max-height: min(50vh, 420px); margin-top: 16px; border-radius: 12px; background: var(--ink); }
+.vsave { display: grid; gap: 12px; }
+.vsave .btn { width: 100%; margin: 0; }
+.vassist:empty { display: none; }
+.vtap { margin-top: 12px; min-height: 56px; }
+.vtapnote { text-align: center; }
+.vfine { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+.vfine input { width: 20px; height: 20px; accent-color: var(--pink); }
+.vcaps .vend { display: none; }
+.vcaps.fine .vend { display: flex; }
 #vEdit.busy { opacity: .5; pointer-events: none; }
 /* 書き出した後は、黄を「動画を保存する」に譲る */
 #video:has(#vResult:not([hidden])) .vgo { background: #fff; border-color: var(--pink); box-shadow: 0 4px 0 rgba(214, 36, 110, .25); font-size: 15px; font-weight: 700; }
 #video:has(#vResult:not([hidden])) .vgo::after { display: none; }
 
-/* デモ版の表示 */
-.demo-tag { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 999px; background: var(--pink-face); color: var(--pink-deep); font-size: 13px; font-weight: 700; line-height: 22px; letter-spacing: 0; vertical-align: 2px; }
-.demo-reset { margin-top: 16px; }
-
 /* 動画編集だけ先に始めたとき: 字幕にする文を手で入れる(台本の貼り付けも可) */
 .vtextwrap { margin: 0 0 16px; }
 .vtextwrap textarea { min-height: 112px; }
+
+/* デモ版の表示 */
+.demo-tag { display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 999px; background: var(--pink-face); color: var(--pink-deep); font-size: 13px; font-weight: 700; line-height: 22px; letter-spacing: 0; vertical-align: 2px; }
+.demo-reset { margin-top: 16px; }
 
 /* PC(768px以上): ヘッダーとヒーローだけ全幅。ヒーローは左に言葉と数字、右に絵(2機能の入口) */
 @media (min-width: 768px) {
@@ -313,6 +352,15 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
   .en-t { margin-top: 14px; font-size: 22px; line-height: 32px; }
   .en-s { font-size: 15px; line-height: 24px; }
   .arc { top: 60px; width: 168px; height: 90px; margin-left: -84px; }
+}
+/* PC(1024px以上)の動画編集: 左にプレビュー(上に固定)、右にカットと字幕の一覧 */
+@media (min-width: 1024px) {
+  #video { margin: 0 calc(50% - 50vw); padding: 28px max(24px, calc(50vw - 540px)) 56px; }
+  #vEdit:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 0 40px; align-items: start; }
+  .vleft { position: sticky; top: calc(var(--head-h) + 12px); }
+  .vstage { width: min(100%, calc(min(70vh, 640px) * var(--ar, .5625))); margin-top: 0; }
+  .vright > .group:first-child { margin-top: 0; }
+  #video > .vgo, #video > .vneed, #video > .vresult, #video > .vwork { max-width: 560px; margin-left: auto; margin-right: auto; }
 }
 @media (min-width: 768px) and (max-width: 1119px) {
   .band { right: -40px; }

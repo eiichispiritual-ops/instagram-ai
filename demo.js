@@ -2,7 +2,7 @@
 // 台本はここで組み立てる短い見本の文面です。本番の生成とは別物です。
 (() => {
   "use strict";
-  const LIMIT = 5;
+  const LIMIT = 10;
   const USED = "app:v1:demo-used";
   const VLIMIT = 2, VUSED = "app:v1:demo-videos"; // 動画の書き出し回数(この端末の中だけで数える)
 
@@ -41,7 +41,7 @@
           "vlog_afreco", "ranking", "compare", "story", "documentary", "interview", "skit") },
     ],
     types: [
-      { id: "omakase", label: "おまかせ(最適配分)", desc: "1週間分を型をまぜて", batch_only: true },
+      { id: "omakase", label: "おまかせ", desc: "3本か5本まとめて、型をまぜて", batch_only: true },
       { id: "talk", label: "トーク型", desc: "カメラに向かって話す" },
       { id: "talk_emphasis", label: "テロップ強調トーク型", desc: "話しながら大事な言葉を大きく" },
       { id: "personal", label: "本音パーソナル型", desc: "一人語りで本音を話す" },
@@ -138,7 +138,7 @@
   window.DEMO = {
     LIMIT, catalog,
     reset() { localStorage.removeItem(USED); localStorage.removeItem(VUSED); },
-    async session() { return { ok: true, catalog, remaining: remaining() }; },
+    async session() { return { ok: true, catalog, remaining: remaining(), script_limit: LIMIT }; },
     async generate(body) { await wait(1200); return generate(body); },
     async video() {
       if (vused() >= VLIMIT) return { ok: false, code: "limit_videos", remaining: remaining() };
